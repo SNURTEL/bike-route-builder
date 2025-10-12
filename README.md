@@ -1,82 +1,36 @@
-# SPDB
+# Bike Route Builder
 
-Repository for project being made for SPDB (in WUT uni) course
+![alt text](.img/image.png)
 
-## Running the service
+![alt text](.img/image-2.png)
 
-### Prerequisites
+## What this repository is
 
-In this project we use UV !!
+A server-side application for generating multi-day bicycle itineraries using a routable topology derived from OpenStreetMap. The service couples a PostGIS backend with a Python orchestration layer and a lightweight Streamlit front end used for visualization and interaction.
 
-- uv
-- just
-- python3
-- docker-compose
+- OpenStreetMap data is pre-fetched from geofabrik.de to PostgreSQL 17 with PostGit and pgRouting, routable topology is built and indexes are created 
+- Routing queries are executed inside the database using `pgr_bdastar` and post-processed in Python.
+- Overpass API is queried for points of interest and accommodations.
+- Web frontend presents the route along with some stats
 
-Setup the project and fetch data:
+## Routing algorithm
 
-```shell
-just setup
-just download-data
-```
+- Core algorithm: bidirectional A* implemented via pgRouting (`pgr_bdastar`). It computes an (approximate) least-cost path between two graph vertices taking bike type and road conditions into account.
+- Inputs to the DB routine: an SQL expression yielding edges with forward/backward costs, source vertex id, target vertex id, and a heuristic function.
+- Heuristic: Euclidean straight-line distance in geographic degrees (implemented as $h(P) = sqrt(lat^2 + lon^2)$).
+- Edge costs: computed at query time as length × penalty, where penalty is selected per bike type and road (penalties tuned experimentally). One-way restrictions are encoded by negating the reverse cost.
+- Data pruning: edges are preselected by a two-stage spatial filter to keep pgRouting input small and fast:
+  1. Bounding box (MBB) around endpoints expanded by an adaptive margin $m(d)$ where $d =$ end-to-end distance (degrees):
+     $m = min(max(4.3 - 4/(1 + e^{-3.5 d + 1}), 0.5 d), 3 d)$ → relative margin reduced with end-to-end distance, upper and lower bounds
+  2. Numeric distance-to-segment check computed with application-provided coefficients (not PostGIS predicates) to avoid expensive geometry evaluation at scale.
+- Parallelisation: when planning routes through multiple ordered waypoints, pairwise route computations are dispatched in parallel as independent DB queries; results are concatenated and returned as GeoJSON together with per-road-type aggregates.
 
-### Run the service
+## Performance notes
 
-Run with auto reload:
+- Importing a full-country topology is resource intensive (recommended ≥32 GB RAM). Fully populated tables induce occasional sequential scans; index choices and pre-filtering mitigate, but tuning may be required for large queries.
+- The distance-to-segment predicate was implemented numerically (using stored numeric centre coordinates) because native spatial predicates were a performance bottleneck for long routes.
 
-```shell
-docker compose up --build -d && docker compose logs --follow
-```
+---
 
-Note that the `importer` service will in `Waiting` state until it finishes importing data. Depending on you machine and import size this may take a few hours (importing the entire Poland), but it usually finishes much earlier if you're only importing a single voivodeship. To view current progress, simply:
+Minimal operational commands: `just setup`, `just download-data`, `docker compose up --build -d`.
 
-```shell
-docker compose logs --follow importer
-```
-
-Run locally with debugger:
-
-```shell
-debugpy --listen 5678 -m streamlit run src/visualizer.py --server.port 2000
-```
-
-If you're using VS Code, check `.vscode/launch.json` to attach the debugger
-
-### Note on importing routes
-
-This is both a compute-heavy and memory-heavy operation. Ensure you have plenty of RAM (32 is the minimum) and time. On an i7 8700 with 32GB of RAM importing the entire Poland takes roughly 1h 45min and requires swapping (at least that's what I saw - even though the actual RAM usage was not that high, all RAM was used by buffered pages which OS refused to clean up, hence swapping was needed). **If you only need a single voivodeship, limit the number of files loaded in [import_osm.sh](db/osm_imports/import_osm.sh)**. 
-
-Loading the entire topology is likely a good idea when testing performance-related changes, as fully populated tables contain approximately 11.7mln edges and 9mln vertices and PostgreSQL will sometimes perform sequential scans over both of these tables (try finding a route from Rzeszów to Szczecin without doing a sequential scan!).
-
-### Accessing the service
-
-- The app is running at `localhost:8501`
-- PgAdmin4 is running at `localhost:8888` (username root@root.com, password toor)
-
-
-## Development
-
-### Useful commands
-
-- `uv run streamlit run code/visualizer.py` - run front locally
-- `uv sync` - sync packages
-- `uv add <name>` - add new package
-- `uv remove <name>` - remove package
-- `docker compose up --build --env-file .env` - build and run docker containers -- parsing xml to db for the first time might take a while
-- `apt install osmctools` -- needed for parsing osm.pbf to osm
-
-### Notes
-
-~~Don't try to import whole poland - it's too big and there is mem overflow in osm2pgrouting~~
-
-Count disconnected edges in the graph (should be exactly 0):
-
-```sql
-SELECT pgr_analyzeGraph('ways', 0.000001, the_geom := 'the_geom', id := 'gid');
-```
-
-Generate documentation:
-
-```shell
-pandoc -f markdown --pdf-engine=xelatex -V geometry:margin=1in -o docs.pdf docs/final_report/dokumentacja.md 
-```
