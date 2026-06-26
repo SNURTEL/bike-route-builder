@@ -1,0 +1,9 @@
+load("@rules_multirun//:defs.bzl", "multirun")
+
+multirun(
+    name = "load_all",
+    commands = [
+        "//app:app_load",
+        "//db/osm_imports:importer_load",
+    ],
+)

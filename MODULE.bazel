@@ -1,0 +1,67 @@
+module(
+    name = "bike_route_builder",
+    version = "0.0.0",
+)
+
+bazel_dep(name = "platforms", version = "1.0.0")
+bazel_dep(name = "aspect_bazel_lib", version = "2.22.5")
+bazel_dep(name = "rules_oci", version = "2.3.0")
+bazel_dep(name = "rules_python", version = "2.0.3")
+bazel_dep(name = "rules_uv", version = "0.89.2")
+bazel_dep(name = "rules_distroless", version = "0.8.0")
+bazel_dep(name = "rules_multirun", version = "0.14.0")
+bazel_dep(name = "rules_pkg", version = "1.1.0")
+bazel_dep(name = "tar.bzl", version = "0.7.0")
+
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.toolchain(
+    is_default = True,
+    python_version = "3.12",
+)
+use_repo(python, "python_3_12", "python_versions")
+
+pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
+pip.parse(
+    experimental_requirement_cycles = {
+        "streamlit_extras": [
+            "markdownlit",
+            "streamlit_extras",
+            "streamlit_faker",
+        ],
+    },
+    hub_name = "pypi",
+    python_version = "3.12",
+    requirements_lock = "//app:requirements_linux.txt",
+)
+use_repo(pip, "pypi")
+
+oci = use_extension("@rules_oci//oci:extensions.bzl", "oci")
+oci.pull(
+    name = "python_slim",
+    digest = "sha256:8a7e7cc04fd3e2bd787f7f24e22d5d119aa590d429b50c95dfe12b3abe52f48b",
+    image = "docker.io/library/python",
+    platforms = ["linux/amd64"],
+    tag = "3.12-slim-bookworm",
+)
+oci.pull(
+    name = "postgis",
+    digest = "sha256:cb3fdb2d9595f9c5a9c4914c776bdd53a72e2a457f5ecda0781c68bfea63b0a1",
+    image = "docker.io/postgis/postgis",
+    platforms = ["linux/amd64"],
+    tag = "17-master",
+)
+use_repo(
+    oci,
+    "postgis",
+    "postgis_linux_amd64",
+    "python_slim",
+    "python_slim_linux_amd64",
+)
+
+apt = use_extension("@rules_distroless//apt:extensions.bzl", "apt")
+apt.install(
+    name = "importer_packages",
+    lock = "//db/osm_imports:packages.lock.json",
+    manifest = "//db/osm_imports:packages.yaml",
+)
+use_repo(apt, "importer_packages")

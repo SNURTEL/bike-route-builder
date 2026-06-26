@@ -1,0 +1,11 @@
+common --remote_cache=http://localhost:8080
+common --remote_upload_local_results=true
+common --remote_cache_compression
+common --remote_cache_async
+
+build --jobs=auto
+build --incompatible_strict_action_env
+build --disk_cache=~/.cache/bazel-disk
+
+# Silence noisy remote cache warnings when the cache server is not running.
+common --remote_local_fallback

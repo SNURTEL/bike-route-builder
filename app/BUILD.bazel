@@ -1,0 +1,99 @@
+load("@aspect_bazel_lib//lib:transitions.bzl", "platform_transition_filegroup")
+load("@pypi//:requirements.bzl", "all_whl_requirements_by_package")
+load("@rules_oci//oci:defs.bzl", "oci_image", "oci_load")
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
+load("@rules_uv//uv:pip.bzl", "pip_compile")
+load("@tar.bzl", "mutate", "tar")
+
+pip_compile(
+    name = "requirements",
+    data = ["uv.lock"],
+    python_platform = "x86_64-unknown-linux-gnu",
+    requirements_in = "pyproject.toml",
+    requirements_txt = "requirements_linux.txt",
+)
+
+_WHL_FILES = [
+    "@pypi//{}:extracted_whl_files".format(package_name)
+    for package_name in all_whl_requirements_by_package.keys()
+]
+
+_SITE_PACKAGES = "usr/local/lib/python3.12/site-packages"
+
+tar(
+    name = "python_deps_site_packages_layer",
+    srcs = _WHL_FILES,
+    mutate = mutate(
+        package_dir = _SITE_PACKAGES,
+        strip_prefix = "site-packages",
+    ),
+)
+
+tar(
+    name = "python_deps_data_layer",
+    srcs = _WHL_FILES,
+    mutate = mutate(
+        package_dir = "usr/local",
+        strip_prefix = "data",
+    ),
+)
+
+pkg_tar(
+    name = "app_src_layer",
+    srcs = glob(
+        ["src/**"],
+        exclude = ["**/__pycache__/**"],
+    ),
+    package_dir = "/app/src",
+    strip_prefix = "src",
+)
+
+pkg_tar(
+    name = "app_streamlit_layer",
+    srcs = glob([".streamlit/**"]),
+    package_dir = "/app/.streamlit",
+    strip_prefix = ".streamlit",
+)
+
+oci_image(
+    name = "app_image",
+    base = "@python_slim_linux_amd64",
+    cmd = [
+        "run",
+        "src/visualizer.py",
+        "--server.port=8501",
+        "--server.address=0.0.0.0",
+    ],
+    entrypoint = ["python3", "-m", "streamlit"],
+    env = {
+        "PYTHONUNBUFFERED": "1",
+    },
+    tars = [
+        ":python_deps_site_packages_layer",
+        ":python_deps_data_layer",
+        ":app_src_layer",
+        ":app_streamlit_layer",
+    ],
+    workdir = "/app",
+)
+
+platform(
+    name = "linux_amd64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+)
+
+platform_transition_filegroup(
+    name = "app_image_linux",
+    srcs = [":app_image"],
+    target_platform = ":linux_amd64",
+)
+
+oci_load(
+    name = "app_load",
+    image = ":app_image_linux",
+    repo_tags = ["bike-route-builder-app:latest"],
+    visibility = ["//visibility:public"],
+)

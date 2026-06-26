@@ -1,0 +1,7 @@
+data
+.git
+.old
+.env
+app/.venv
+app/poetry.lock
+**/__pycache__

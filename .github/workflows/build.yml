@@ -1,0 +1,19 @@
+name: Build OCI images
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: bazel-contrib/setup-bazel@0.9.1
+        with:
+          bazelisk-version: '1.29.0'
+
+      - name: Build images
+        run: bazelisk build //app:app_image //db/osm_imports:importer_image

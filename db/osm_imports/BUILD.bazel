@@ -1,0 +1,62 @@
+load("@aspect_bazel_lib//lib:transitions.bzl", "platform_transition_filegroup")
+load("@rules_oci//oci:defs.bzl", "oci_image", "oci_load")
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
+
+pkg_tar(
+    name = "importer_scripts",
+    srcs = [
+        "import_osm.sh",
+        "mapconfig_bikes.xml",
+    ],
+    modes = {
+        "import_osm.sh": "0755",
+        "/import_osm.sh": "0755",
+        "mapconfig_bikes.xml": "0644",
+    },
+    package_dir = "/",
+)
+
+pkg_tar(
+    name = "importer_osmfilter",
+    srcs = glob(["osmfilter/**"]),
+    modes = {
+        "**/*.txt": "0644",
+    },
+    package_dir = "/osmfilter",
+    strip_prefix = "osmfilter",
+)
+
+oci_image(
+    name = "importer_image",
+    base = "@postgis_linux_amd64",
+    entrypoint = [
+        "bash",
+        "/import_osm.sh",
+    ],
+    tars = [
+        "@importer_packages//:flat",
+        ":importer_scripts",
+        ":importer_osmfilter",
+    ],
+)
+
+platform(
+    name = "linux_amd64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+)
+
+platform_transition_filegroup(
+    name = "importer_image_linux",
+    srcs = [":importer_image"],
+    target_platform = ":linux_amd64",
+)
+
+oci_load(
+    name = "importer_load",
+    image = ":importer_image_linux",
+    repo_tags = ["bike-route-builder-importer:latest"],
+    visibility = ["//visibility:public"],
+)

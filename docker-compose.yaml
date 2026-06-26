@@ -14,8 +14,7 @@ services:
     entrypoint: ["docker-entrypoint.sh", "postgres", "-c", "config_file=/postgresql.conf"]
 
   app:
-    build:
-      context: ./app
+    image: bike-route-builder-app:latest
     container_name: streamlit-app
     restart: unless-stopped
     ports:
@@ -31,11 +30,21 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
     volumes:
       - ./app/src:/app/src
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health')",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   importer:
-    build:
-      context: ./db/osm_imports
-      dockerfile: Dockerfile
+    image: bike-route-builder-importer:latest
     depends_on:
       - db
     environment:

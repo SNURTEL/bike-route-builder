@@ -1,7 +1,6 @@
 #!/bin/bash
-# set -euo pipefail # this stops the container from building 
 
-set -x
+set -euxo pipefail
 
 PGHOST=${PG_HOST:-localhost}
 PGUSER=${PG_USER:-postgres}
@@ -10,27 +9,27 @@ export PGPASSWORD
 
 DB_NAME="routing"
 # OSM_FILES=("/data/poland.osm")
-# OSM_FILES=("/data/poland-zachodniopomorskie.osm")
+OSM_FILES=("/data/poland-zachodniopomorskie.osm")
 # OSM_FILES=("/data/poland-mazowieckie.osm")
 
-OSM_FILES=(
-  "/data/poland-dolnoslaskie.osm"
-  "/data/poland-kujawsko-pomorskie.osm"
-  "/data/poland-lubelskie.osm"
-  "/data/poland-lubuskie.osm"
-  "/data/poland-lodzkie.osm"
-  "/data/poland-malopolskie.osm"
-  "/data/poland-mazowieckie.osm"
-  "/data/poland-opolskie.osm"
-  "/data/poland-podkarpackie.osm"
-  "/data/poland-podlaskie.osm"
-  "/data/poland-pomorskie.osm"
-  "/data/poland-slaskie.osm"
-  "/data/poland-swietokrzyskie.osm"
-  "/data/poland-warminsko-mazurskie.osm"
-  "/data/poland-wielkopolskie.osm"
-  "/data/poland-zachodniopomorskie.osm"
-)
+# OSM_FILES=(
+#   "/data/poland-dolnoslaskie.osm"
+#   "/data/poland-kujawsko-pomorskie.osm"
+#   "/data/poland-lubelskie.osm"
+#   "/data/poland-lubuskie.osm"
+#   "/data/poland-lodzkie.osm"
+#   "/data/poland-malopolskie.osm"
+#   "/data/poland-mazowieckie.osm"
+#   "/data/poland-opolskie.osm"
+#   "/data/poland-podkarpackie.osm"
+#   "/data/poland-podlaskie.osm"
+#   "/data/poland-pomorskie.osm"
+#   "/data/poland-slaskie.osm"
+#   "/data/poland-swietokrzyskie.osm"
+#   "/data/poland-warminsko-mazurskie.osm"
+#   "/data/poland-wielkopolskie.osm"
+#   "/data/poland-zachodniopomorskie.osm"
+# )
 
 # Wait for PostgreSQL to start
 until pg_isready -h "$PGHOST" -U "$PGUSER"; do
@@ -80,7 +79,7 @@ else
       echo "Importing $filter from $source_file..."
       osmfilter all_filtered.osm "--parameter-file=$PARAMS_FILE" > "$FILTERED_OSM_FILE"
 
-      osm2pgsql -U "$PGUSER"  -H "$PGHOST" --create -d "${DB_NAME}" --latlong --cache 12000 --cache-strategy sparse "$FILTERED_OSM_FILE"
+      osm2pgsql -U "$PGUSER"  -H "$PGHOST" --create -d "${DB_NAME}" --latlong --cache 12000 "$FILTERED_OSM_FILE"
 
       psql -U "$PGUSER" -h "$PGHOST" -d "${DB_NAME}" -c "ALTER TABLE planet_osm_line ADD IF NOT EXISTS road_type road_type_enum DEFAULT NULL;"
       psql -U "$PGUSER" -h "$PGHOST" -d "${DB_NAME}" -c "UPDATE planet_osm_line SET road_type = '$filter' WHERE road_type IS NULL;"

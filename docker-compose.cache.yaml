@@ -1,0 +1,11 @@
+services:
+  bazel-remote:
+    image: buchgr/bazel-remote-cache:latest
+    ports:
+      - "8080:8080"
+    volumes:
+      - bazel-remote-data:/data
+    command: ["--dir=/data", "--max_size=50"]
+
+volumes:
+  bazel-remote-data:

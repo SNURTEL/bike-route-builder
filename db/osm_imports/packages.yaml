@@ -1,0 +1,25 @@
+version: 1
+
+# Pinned Debian trixie snapshot for reproducible apt resolution.
+sources:
+  - channel: trixie main
+    urls:
+      - https://snapshot-cloudflare.debian.org/archive/debian/20250601T000000Z
+      - https://snapshot.debian.org/archive/debian/20250601T000000Z
+  - channel: trixie-security main
+    urls:
+      - https://snapshot-cloudflare.debian.org/archive/debian-security/20250601T000000Z
+      - https://snapshot.debian.org/archive/debian-security/20250601T000000Z
+  - channel: trixie-updates main
+    urls:
+      - https://snapshot-cloudflare.debian.org/archive/debian/20250601T000000Z
+      - https://snapshot.debian.org/archive/debian/20250601T000000Z
+
+archs:
+  - amd64
+
+packages:
+  - osm2pgrouting
+  - osm2pgsql
+  - osmctools
+  - wget
