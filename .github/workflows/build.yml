@@ -15,5 +15,8 @@ jobs:
         with:
           bazelisk-version: '1.29.0'
 
-      - name: Build images
-        run: bazelisk build //app:app_image //db/osm_imports:importer_image
+      - name: Build
+        run: bazelisk build --config=ci //...
+
+      - name: Test
+        run: bazelisk test --config=ci --test_tag_filters=L0 //...

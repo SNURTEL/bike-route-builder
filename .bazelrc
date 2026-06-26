@@ -1,11 +1,19 @@
-common --remote_cache=http://localhost:8080
-common --remote_upload_local_results=true
-common --remote_cache_compression
-common --remote_cache_async
-
 build --jobs=auto
 build --incompatible_strict_action_env
 build --disk_cache=~/.cache/bazel-disk
 
-# Silence noisy remote cache warnings when the cache server is not running.
-common --remote_local_fallback
+# Local dev with bazel-remote (see: just cache-up).
+build:local --remote_cache=http://localhost:8080
+build:local --remote_upload_local_results=true
+build:local --remote_cache_compression
+build:local --remote_cache_async
+build:local --remote_local_fallback
+
+# CI and quiet local builds without localhost remote cache.
+build:ci --experimental_convenience_symlinks=ignore
+build:ci --show_result=0
+
+test:ci --test_output=errors
+test:ci --test_summary=short
+
+try-import %workspace%/.bazelrc.user

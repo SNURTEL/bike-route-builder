@@ -2,6 +2,6 @@ data
 .git
 .old
 .env
+.cursor
 app/.venv
-app/poetry.lock
 **/__pycache__

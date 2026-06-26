@@ -187,5 +187,6 @@ data
 # Bazel
 /bazel-*
 /.ijwb/
+.bazelrc.user
 
 .cursor

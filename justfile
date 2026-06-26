@@ -16,4 +16,13 @@ cache-up:
     docker compose -f docker-compose.cache.yaml up -d
 
 build-images:
-    bazelisk run //:load_all
+    bazelisk --config=local run //:load_all
+
+test-bazel:
+    bazelisk test --config=ci --test_tag_filters=L0 //...
+
+lock-requirements:
+    bazelisk run //app:requirements
+
+lock-importer-packages:
+    bazelisk run @importer_packages//:lock

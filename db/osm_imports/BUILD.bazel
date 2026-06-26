@@ -26,6 +26,13 @@ pkg_tar(
     strip_prefix = "osmfilter",
 )
 
+sh_test(
+    name = "importer_layers_test",
+    srcs = ["importer_layers_test.sh"],
+    data = [":importer_osmfilter"],
+    tags = ["L0"],
+)
+
 oci_image(
     name = "importer_image",
     base = "@postgis_linux_amd64",
@@ -40,18 +47,10 @@ oci_image(
     ],
 )
 
-platform(
-    name = "linux_amd64",
-    constraint_values = [
-        "@platforms//os:linux",
-        "@platforms//cpu:x86_64",
-    ],
-)
-
 platform_transition_filegroup(
     name = "importer_image_linux",
     srcs = [":importer_image"],
-    target_platform = ":linux_amd64",
+    target_platform = "//:linux_amd64",
 )
 
 oci_load(

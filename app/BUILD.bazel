@@ -11,6 +11,7 @@ pip_compile(
     python_platform = "x86_64-unknown-linux-gnu",
     requirements_in = "pyproject.toml",
     requirements_txt = "requirements_linux.txt",
+    tags = ["L0"],
 )
 
 _WHL_FILES = [
@@ -55,6 +56,16 @@ pkg_tar(
     strip_prefix = ".streamlit",
 )
 
+sh_test(
+    name = "image_layers_test",
+    srcs = ["image_layers_test.sh"],
+    data = [
+        ":python_deps_site_packages_layer",
+        ":app_src_layer",
+    ],
+    tags = ["L0"],
+)
+
 oci_image(
     name = "app_image",
     base = "@python_slim_linux_amd64",
@@ -77,18 +88,10 @@ oci_image(
     workdir = "/app",
 )
 
-platform(
-    name = "linux_amd64",
-    constraint_values = [
-        "@platforms//os:linux",
-        "@platforms//cpu:x86_64",
-    ],
-)
-
 platform_transition_filegroup(
     name = "app_image_linux",
     srcs = [":app_image"],
-    target_platform = ":linux_amd64",
+    target_platform = "//:linux_amd64",
 )
 
 oci_load(
